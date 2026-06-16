@@ -1,0 +1,52 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# Distribution / packaging
+*.egg-info/
+dist/
+build/
+
+# Virtual environments
+venv/
+env/
+.venv/
+
+# IDEs
+.vscode/
+.idea/
+
+# macOS
+.DS_Store
+
+# Jupyter
+.ipynb_checkpoints
+
+# Model weights and checkpoints
+*.pth
+*.pt
+*.ckpt
+*.h5
+*.weights
+
+# Large data / dataset directories
+/dataset/
+/dataset/*
+
+# Trained models in project folders
+/classification/*.pth
+/detection/*.pt
+/segmentation/*.pth
+
+# Archives and large binaries
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+
+# Logs
+.log

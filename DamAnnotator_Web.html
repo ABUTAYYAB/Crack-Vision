@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DamAnnotator — Concrete Dam Damage Assessment Annotation Tool</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #06090d;
+  --surface:  #0c0f13;
+  --panel:    #12161b;
+  --border:   #1e2329;
+  --border2:  #28303a;
+  --text:     #e2e8f0;
+  --sub:      #7a899c;
+  --primary:  #f97316;
+  --primary-dim: #431407;
+  
+  /* Class Colors */
+  --crack:    #f97316; /* Orange */
+  --spalling: #ef4444; /* Red */
+  
+  --mono: 'Space Mono', monospace;
+  --sans: 'DM Sans', sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── TOP BAR ── */
+.topbar {
+  height: 52px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  gap: 16px;
+  flex-shrink: 0;
+  position: relative;
+}
+.topbar-logo {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary);
+  letter-spacing: 0.05em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.topbar-logo span { color: var(--sub); font-weight: 400; }
+.topbar-sep { width: 1px; height: 24px; background: var(--border); }
+.topbar-stats {
+  display: flex;
+  gap: 20px;
+  flex: 1;
+}
+.stat-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.stat-dot { width: 7px; height: 7px; border-radius: 50%; }
+.stat-val { color: var(--text); font-weight: 700; }
+.stat-lbl { color: var(--sub); }
+
+.progress-bar {
+  position: absolute;
+  bottom: 0; left: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--primary), #fdba74);
+  transition: width 0.4s ease;
+  border-radius: 0 2px 2px 0;
+}
+
+/* ── MAIN LAYOUT ── */
+.main {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* ── LEFT SIDEBAR ── */
+.sidebar-left {
+  width: 240px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  overflow-y: auto;
+}
+.sidebar-section {
+  padding: 14px 14px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.sidebar-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: var(--sub);
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+/* Class selector */
+.class-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  transition: all 0.15s;
+  margin-bottom: 4px;
+  color: var(--sub);
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+}
+.class-btn:hover { background: var(--panel); color: var(--text); }
+.class-btn.active { background: var(--panel); color: var(--text); border-color: var(--border2); }
+.class-dot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.class-count {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--sub);
+}
+.class-btn.active .class-count { color: var(--text); }
+
+/* Keyboard shortcuts */
+.kbd-row { display: flex; justify-content: space-between; margin-bottom: 6px; align-items: center; }
+.kbd-label { font-size: 11px; color: var(--sub); }
+.kbd {
+  font-family: var(--mono);
+  font-size: 10px;
+  background: var(--panel);
+  border: 1px solid var(--border2);
+  border-bottom-width: 2px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: var(--text);
+}
+
+/* Image list */
+.img-list { flex: 1; overflow-y: auto; padding: 6px; }
+.img-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background 0.1s;
+  margin-bottom: 2px;
+}
+.img-item:hover { background: var(--panel); }
+.img-item.active { background: var(--primary-dim); border: 1px solid var(--primary); }
+.img-thumb {
+  width: 32px; height: 32px;
+  border-radius: 4px;
+  object-fit: cover;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+  overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 9px; color: var(--sub);
+}
+.img-info { flex: 1; min-width: 0; }
+.img-name { font-size: 10px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.img-cls  { font-size: 9px; color: var(--sub); font-family: var(--mono); }
+.img-anno { width: 6px; height: 6px; border-radius: 50%; background: var(--primary); flex-shrink: 0; display: none; }
+.img-item.annotated .img-anno { display: block; }
+
+/* ── CANVAS AREA ── */
+.canvas-area {
+  flex: 1;
+  background: #020406;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+#canvas-container {
+  position: relative;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+  border-radius: 4px;
+  overflow: hidden;
+  background: #000;
+}
+#main-canvas {
+  display: block;
+}
+.crosshair-h, .crosshair-v {
+  position: absolute;
+  background: rgba(255,255,255,0.15);
+  pointer-events: none;
+  z-index: 10;
+}
+.crosshair-h { height: 1px; left: 0; right: 0; }
+.crosshair-v { width: 1px; top: 0; bottom: 0; }
+
+/* ── RIGHT PANEL ── */
+.panel-right {
+  width: 280px;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+.panel-header {
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.panel-title {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* Annotation List */
+.anno-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+}
+.anno-item {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px;
+  margin-bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.anno-item-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.anno-class-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.anno-delete-btn {
+  background: transparent;
+  border: none;
+  color: var(--sub);
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+}
+.anno-delete-btn:hover { color: var(--spalling); }
+.anno-coords {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--sub);
+}
+
+/* Export Actions */
+.export-section {
+  padding: 16px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.btn {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 6px;
+  font-weight: 600;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.btn-primary {
+  background: var(--primary);
+  color: #000;
+  border: none;
+}
+.btn-primary:hover { background: #fdba74; }
+.btn-secondary {
+  background: transparent;
+  border: 1px solid var(--border2);
+  color: var(--text);
+}
+.btn-secondary:hover { background: var(--panel); }
+
+/* File Picker */
+.kbd-row { display: flex; justify-content: space-between; margin-bottom: 4px; font-size: 11px; }
+.kbd-label { color: var(--sub); }
+kbd { background: var(--panel); border: 1px solid var(--border); border-radius: 3px; padding: 1px 4px; font-family: var(--mono); color: var(--primary); }
+
+/* Mode buttons */
+.mode-btn {
+  flex: 1;
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--sub);
+  font-family: var(--mono);
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.mode-btn:hover { background: var(--panel); color: var(--text); }
+.mode-btn.active { background: var(--primary-dim); color: var(--primary); border-color: var(--primary); }
+
+.file-picker-btn {
+  background: var(--panel);
+  border: 1px dashed var(--border2);
+  color: var(--sub);
+  padding: 20px;
+  text-align: center;
+  border-radius: 8px;
+  cursor: pointer;
+  margin: 12px;
+  font-size: 12px;
+  transition: all 0.2s;
+}
+.file-picker-btn:hover { border-color: var(--primary); color: var(--text); }
+#image-loader { display: none; }
+</style>
+</head>
+<body>
+
+<!-- ── TOP BAR ── -->
+<div class="topbar">
+  <div class="topbar-logo">DamAnnotator<span>// DamSegment</span></div>
+  <div class="topbar-sep"></div>
+  <div class="topbar-stats">
+    <div class="stat-pill">
+      <div class="stat-dot" style="background:var(--primary)"></div>
+      <div class="stat-val" id="stat-total">0</div>
+      <div class="stat-lbl">total images</div>
+    </div>
+    <div class="stat-pill">
+      <div class="stat-dot" style="background:#3b82f6"></div>
+      <div class="stat-val" id="stat-annotated">0</div>
+      <div class="stat-lbl">annotated</div>
+    </div>
+  </div>
+  <div class="progress-bar" id="progress-bar" style="width:0%"></div>
+</div>
+
+<div class="main">
+  <!-- ── LEFT SIDEBAR ── -->
+  <div class="sidebar-left">
+    <div class="sidebar-section">
+      <div class="sidebar-label">Annotation Mode</div>
+      <div style="display:flex; gap:8px; margin-bottom:10px;">
+        <button class="mode-btn active" id="mode-bbox" data-mode="bbox">BBox</button>
+        <button class="mode-btn" id="mode-poly" data-mode="poly">Polygon</button>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Active Damage Class</div>
+      
+      <button class="class-btn active" data-class="0">
+        <div class="class-dot" style="background:var(--crack)"></div>
+        <span>Crack (Class 0)</span>
+        <div class="class-count" id="count-crack">0</div>
+      </button>
+      <button class="class-btn" data-class="1">
+        <div class="class-dot" style="background:var(--spalling)"></div>
+        <span>Spalling (Class 1)</span>
+        <div class="class-count" id="count-spalling">0</div>
+      </button>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Shortcuts</div>
+      <div class="kbd-row"><span class="kbd-label">Crack</span><kbd>1</kbd></div>
+      <div class="kbd-row"><span class="kbd-label">Spalling</span><kbd>2</kbd></div>
+      <div class="kbd-row"><span class="kbd-label">Delete Box</span><kbd>Del / Backspace</kbd></div>
+    </div>
+
+    <label class="file-picker-btn" for="image-loader">
+      <strong>+ Load Folder Images</strong>
+      <div style="margin-top: 4px; font-size: 10px;">Select multiple concrete JPG/PNG files</div>
+    </label>
+    <input type="file" id="image-loader" multiple accept="image/*">
+
+    <div class="sidebar-label" style="padding-left: 14px; margin-top: 10px;">Image Queue</div>
+    <div class="img-list" id="img-list">
+      <!-- Images injected here -->
+      <div style="text-align:center; color:var(--sub); padding-top:20px; font-size:12px;">No images loaded</div>
+    </div>
+  </div>
+
+  <!-- ── CANVAS AREA ── -->
+  <div class="canvas-area">
+    <div id="canvas-container">
+      <canvas id="main-canvas"></canvas>
+      <div class="crosshair-h" id="cross-h"></div>
+      <div class="crosshair-v" id="cross-v"></div>
+    </div>
+  </div>
+
+  <!-- ── RIGHT PANEL ── -->
+  <div class="panel-right">
+    <div class="panel-header">
+      <div class="panel-title">Annotations</div>
+    </div>
+    
+    <div class="anno-list" id="anno-list">
+      <div style="text-align:center; color:var(--sub); padding-top:30px; font-size:12px;">Draw bounding boxes by clicking & dragging on the concrete image.</div>
+    </div>
+
+    <div class="export-section">
+      <button class="btn btn-primary" id="btn-export">Export BBoxes (JSON)</button>
+      <button class="btn btn-secondary" id="btn-export-yolo">Export YOLO Text</button>
+      <button class="btn btn-secondary" id="btn-clear-all">Clear Image Boxes</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Core State ──────────────────────────────────────────────────────────────
+let images = [];
+let currentIndex = -1;
+let activeClass = 0; // 0: Crack, 1: Spalling
+let annoMode = "bbox"; // "bbox" or "poly"
+
+const classNames = ["Crack", "Spalling"];
+const classColors = ["#f97316", "#ef4444"];
+
+// Annotations: { [imgName]: [ { type: 'bbox'|'poly', classId, ...coords } ] }
+let allAnnotations = {};
+
+// Polygon Drawing State
+let polyPoints = []; // [{x, y}] - normalized 0-1
+
+// Canvas context
+const canvas = document.getElementById("main-canvas");
+const ctx = canvas.getContext("2d");
+const container = document.getElementById("canvas-container");
+const crossH = document.getElementById("cross-h");
+const crossV = document.getElementById("cross-v");
+
+let currentImageObj = new Image();
+let imageScale = 1;
+
+// Drawing state
+let isDrawing = false;
+let startX = 0, startY = 0;
+let mouseX = 0, mouseY = 0;
+
+// ── DOM Cache ────────────────────────────────────────────────────────────────
+const imgLoader = document.getElementById("image-loader");
+const imgListDiv = document.getElementById("img-list");
+const annoListDiv = document.getElementById("anno-list");
+const statTotal = document.getElementById("stat-total");
+const statAnnotated = document.getElementById("stat-annotated");
+const progressBar = document.getElementById("progress-bar");
+
+// ── Event Listeners ──────────────────────────────────────────────────────────
+imgLoader.addEventListener("change", handleFileSelection);
+
+// Class Selector click handlers
+document.querySelectorAll(".class-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".class-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    activeClass = parseInt(btn.dataset.class);
+  });
+});
+
+// Mode Selector click handlers
+document.querySelectorAll(".mode-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    annoMode = btn.dataset.mode;
+    
+    // Reset any partial polygon
+    polyPoints = [];
+    isDrawing = false;
+    renderCanvas();
+  });
+});
+
+// Canvas mouse listeners
+container.addEventListener("mousedown", handleMouseDown);
+container.addEventListener("mousemove", handleMouseMove);
+window.addEventListener("mouseup", handleMouseUp);
+container.addEventListener("dblclick", handleDoubleClick);
+
+// Export/Clear buttons
+document.getElementById("btn-export").addEventListener("click", exportJSON);
+document.getElementById("btn-export-yolo").addEventListener("click", exportYOLOText);
+document.getElementById("btn-clear-all").addEventListener("click", () => {
+  if (currentIndex === -1) return;
+  const currentImage = images[currentIndex];
+  allAnnotations[currentImage.name] = [];
+  polyPoints = [];
+  updateUI();
+});
+
+// Keyboard shortcuts
+window.addEventListener("keydown", (e) => {
+  if (["1", "2"].includes(e.key)) {
+    const classIdx = parseInt(e.key) - 1;
+    const btn = document.querySelector(`.class-btn[data-class="${classIdx}"]`);
+    if (btn) btn.click();
+  }
+  if (e.key === "Delete" || e.key === "Backspace") {
+    if (currentIndex !== -1) {
+      const name = images[currentIndex].name;
+      if (allAnnotations[name] && allAnnotations[name].length > 0) {
+        allAnnotations[name].pop();
+        updateUI();
+      }
+    }
+  }
+  if (e.key === "Enter" && annoMode === "poly" && polyPoints.length > 2) {
+    completePolygon();
+  }
+  if (e.key === "Escape") {
+    polyPoints = [];
+    isDrawing = false;
+    renderCanvas();
+  }
+});
+
+// ── Image Handling ───────────────────────────────────────────────────────────
+function handleFileSelection(e) {
+  const files = Array.from(e.target.files);
+  if (files.length === 0) return;
+
+  const newImages = files.map(file => {
+    return {
+      name: file.name,
+      url: URL.createObjectURL(file),
+      fileObj: file
+    };
+  });
+
+  images = [...images, ...newImages];
+  statTotal.innerText = images.length;
+  
+  if (currentIndex === -1) {
+    selectImage(0);
+  } else {
+    renderImageList();
+  }
+}
+
+function selectImage(index) {
+  if (index < 0 || index >= images.length) return;
+  currentIndex = index;
+  
+  const currentImage = images[currentIndex];
+  
+  // Set active class based on image filename prefix (heuristic)
+  if (currentImage.name.toLowerCase().includes("crack")) activeClass = 0;
+  else if (currentImage.name.toLowerCase().includes("spall")) activeClass = 1;
+
+  document.querySelector(`.class-btn[data-class="${activeClass}"]`).click();
+
+  // Initialize annotations structure
+  if (!allAnnotations[currentImage.name]) {
+    allAnnotations[currentImage.name] = [];
+  }
+
+  currentImageObj.onload = () => {
+    resizeCanvasToFit();
+    updateUI();
+  };
+  currentImageObj.src = currentImage.url;
+}
+
+function resizeCanvasToFit() {
+  const areaW = document.querySelector(".canvas-area").clientWidth - 40;
+  const areaH = document.querySelector(".canvas-area").clientHeight - 40;
+
+  const imgW = currentImageObj.naturalWidth;
+  const imgH = currentImageObj.naturalHeight;
+
+  imageScale = Math.min(areaW / imgW, areaH / imgH, 1);
+
+  canvas.width = imgW * imageScale;
+  canvas.height = imgH * imageScale;
+  
+  container.style.width = canvas.width + "px";
+  container.style.height = canvas.height + "px";
+
+  renderCanvas();
+}
+
+// ── Rendering & Canvas ───────────────────────────────────────────────────────
+function renderCanvas() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(currentImageObj, 0, 0, canvas.width, canvas.height);
+
+  if (currentIndex === -1) return;
+  const name = images[currentIndex].name;
+  const annos = allAnnotations[name] || [];
+
+  // Draw completed annotations
+  annos.forEach((anno, idx) => {
+    const color = getStyleColor(anno.classId);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color + "20"; // 12% alpha
+
+    if (anno.type === "bbox") {
+      const x = anno.xMin * canvas.width;
+      const y = anno.yMin * canvas.height;
+      const w = (anno.xMax - anno.xMin) * canvas.width;
+      const h = (anno.yMax - anno.yMin) * canvas.height;
+
+      ctx.strokeRect(x, y, w, h);
+      ctx.fillRect(x, y, w, h);
+      
+      ctx.fillStyle = color;
+      ctx.font = "bold 10px var(--sans)";
+      ctx.fillText(`${idx + 1}. BBOX:${classNames[anno.classId]}`, x + 4, y - 4);
+    } else if (anno.type === "poly") {
+      ctx.beginPath();
+      anno.points.forEach((p, pIdx) => {
+        const px = p.x * canvas.width;
+        const py = p.y * canvas.height;
+        if (pIdx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fill();
+
+      const firstP = anno.points[0];
+      ctx.fillStyle = color;
+      ctx.font = "bold 10px var(--sans)";
+      ctx.fillText(`${idx + 1}. POLY:${classNames[anno.classId]}`, firstP.x * canvas.width + 4, firstP.y * canvas.height - 4);
+    }
+  });
+
+  // Draw active drawing state
+  const activeColor = getStyleColor(activeClass);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = activeColor;
+  ctx.setLineDash([4, 4]);
+
+  if (annoMode === "bbox" && isDrawing) {
+    const rx = Math.min(startX, mouseX);
+    const ry = Math.min(startY, mouseY);
+    const rw = Math.abs(startX - mouseX);
+    const rh = Math.abs(startY - mouseY);
+    ctx.strokeRect(rx, ry, rw, rh);
+  } else if (annoMode === "poly" && polyPoints.length > 0) {
+    ctx.beginPath();
+    polyPoints.forEach((p, idx) => {
+      const px = p.x * canvas.width;
+      const py = p.y * canvas.height;
+      if (idx === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.lineTo(mouseX, mouseY); // Guide line to cursor
+    ctx.stroke();
+
+    // Small dots for points
+    ctx.setLineDash([]);
+    ctx.fillStyle = activeColor;
+    polyPoints.forEach(p => {
+      ctx.beginPath();
+      ctx.arc(p.x * canvas.width, p.y * canvas.height, 3, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+  ctx.setLineDash([]);
+}
+
+function getStyleColor(classId) {
+  return classColors[classId] || "#ffffff";
+}
+
+// ── Interaction Logic ────────────────────────────────────────────────────────
+function handleMouseDown(e) {
+  if (currentIndex === -1) return;
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+
+  if (annoMode === "bbox") {
+    isDrawing = true;
+    startX = x;
+    startY = y;
+    mouseX = x;
+    mouseY = y;
+  } else if (annoMode === "poly") {
+    // Check if clicking near first point to close
+    if (polyPoints.length > 2) {
+      const firstP = polyPoints[0];
+      const dist = Math.hypot(x - firstP.x * canvas.width, y - firstP.y * canvas.height);
+      if (dist < 10) {
+        completePolygon();
+        return;
+      }
+    }
+    polyPoints.push({ x: x / canvas.width, y: y / canvas.height });
+    renderCanvas();
+  }
+}
+
+function handleMouseMove(e) {
+  const rect = canvas.getBoundingClientRect();
+  const curX = e.clientX - rect.left;
+  const curY = e.clientY - rect.top;
+
+  crossH.style.top = curY + "px";
+  crossV.style.left = curX + "px";
+
+  mouseX = Math.max(0, Math.min(curX, canvas.width));
+  mouseY = Math.max(0, Math.min(curY, canvas.height));
+
+  if (isDrawing || (annoMode === "poly" && polyPoints.length > 0)) {
+    renderCanvas();
+  }
+}
+
+function handleMouseUp() {
+  if (annoMode === "bbox" && isDrawing) {
+    isDrawing = false;
+    const w = Math.abs(startX - mouseX);
+    const h = Math.abs(startY - mouseY);
+
+    if (w > 8 && h > 8 && currentIndex !== -1) {
+      const name = images[currentIndex].name;
+      allAnnotations[name].push({
+        type: "bbox",
+        classId: activeClass,
+        xMin: parseFloat((Math.min(startX, mouseX) / canvas.width).toFixed(4)),
+        yMin: parseFloat((Math.min(startY, mouseY) / canvas.height).toFixed(4)),
+        xMax: parseFloat((Math.max(startX, mouseX) / canvas.width).toFixed(4)),
+        yMax: parseFloat((Math.max(startY, mouseY) / canvas.height).toFixed(4))
+      });
+      updateUI();
+    }
+  }
+}
+
+function handleDoubleClick() {
+  if (annoMode === "poly" && polyPoints.length > 2) {
+    completePolygon();
+  }
+}
+
+function completePolygon() {
+  const name = images[currentIndex].name;
+  allAnnotations[name].push({
+    type: "poly",
+    classId: activeClass,
+    points: [...polyPoints]
+  });
+  polyPoints = [];
+  updateUI();
+}
+
+// ── UI Updates ───────────────────────────────────────────────────────────────
+function updateUI() {
+  renderImageList();
+  renderAnnotationsList();
+  renderStats();
+  renderCanvas();
+}
+
+function renderImageList() {
+  imgListDiv.innerHTML = "";
+  images.forEach((img, idx) => {
+    const item = document.createElement("div");
+    item.className = "img-item" + (idx === currentIndex ? " active" : "");
+    const count = (allAnnotations[img.name] || []).length;
+    if (count > 0) item.classList.add("annotated");
+
+    let shorthand = img.name.toLowerCase().includes("crack") ? "CRK" : (img.name.toLowerCase().includes("spall") ? "SPL" : "UNK");
+
+    item.innerHTML = `
+      <div class="img-thumb">${shorthand}</div>
+      <div class="img-info">
+        <div class="img-name">${img.name}</div>
+        <div class="img-cls">${count} annos</div>
+      </div>
+      <div class="img-anno"></div>
+    `;
+    item.addEventListener("click", () => selectImage(idx));
+    imgListDiv.appendChild(item);
+  });
+}
+
+function renderAnnotationsList() {
+  annoListDiv.innerHTML = "";
+  if (currentIndex === -1) return;
+
+  const name = images[currentIndex].name;
+  const annos = allAnnotations[name] || [];
+
+  if (annos.length === 0) {
+    annoListDiv.innerHTML = `<div style="text-align:center; color:var(--sub); padding-top:30px; font-size:12px;">Draw annotations by selecting a mode (BBox or Poly).</div>`;
+    return;
+  }
+
+  annos.forEach((anno, idx) => {
+    const item = document.createElement("div");
+    item.className = "anno-item";
+    const color = getStyleColor(anno.classId);
+
+    let coordText = "";
+    if (anno.type === "bbox") {
+      coordText = `BBox: [${anno.xMin.toFixed(2)}, ${anno.yMin.toFixed(2)}] to [${anno.xMax.toFixed(2)}, ${anno.yMax.toFixed(2)}]`;
+    } else {
+      coordText = `Polygon: ${anno.points.length} points`;
+    }
+
+    item.innerHTML = `
+      <div class="anno-item-header">
+        <div class="anno-class-badge" style="color:${color}">
+          <div class="stat-dot" style="background:${color}"></div>
+          <span>${idx + 1}. ${classNames[anno.classId]}</span>
+        </div>
+        <button class="anno-delete-btn" onclick="deleteAnno(${idx})">×</button>
+      </div>
+      <div class="anno-coords">${coordText}</div>
+    `;
+    annoListDiv.appendChild(item);
+  });
+}
+
+function deleteAnno(index) {
+  const name = images[currentIndex].name;
+  allAnnotations[name].splice(index, 1);
+  updateUI();
+}
+
+function renderStats() {
+  let annotated = 0, cracks = 0, spalls = 0;
+  Object.values(allAnnotations).forEach(list => {
+    if (list.length > 0) annotated++;
+    list.forEach(a => {
+      if (a.classId === 0) cracks++;
+      else spalls++;
+    });
+  });
+  statAnnotated.innerText = annotated;
+  document.getElementById("count-crack").innerText = cracks;
+  document.getElementById("count-spalling").innerText = spalls;
+  if (images.length > 0) progressBar.style.width = (annotated / images.length * 100) + "%";
+}
+
+// ── Export ──────────────────────────────────────────────────────────────────
+function exportJSON() {
+  const output = [];
+  Object.keys(allAnnotations).forEach(name => {
+    const list = allAnnotations[name];
+    if (list.length === 0) return;
+    output.push({
+      image: name,
+      annotations: list
+    });
+  });
+  const blob = new Blob([JSON.stringify(output, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "dam_annotations.json";
+  a.click();
+}
+
+function exportYOLOText() {
+  if (currentIndex === -1) return;
+  const name = images[currentIndex].name;
+  const list = allAnnotations[name] || [];
+  let txt = "";
+  list.forEach(a => {
+    if (a.type === "bbox") {
+      const w = a.xMax - a.xMin, h = a.yMax - a.yMin;
+      txt += `${a.classId} ${a.xMin + w/2} ${a.yMin + h/2} ${w} ${h}\n`;
+    } else {
+      // YOLO Seg format: class_id x1 y1 x2 y2 ...
+      txt += `${a.classId} ` + a.points.map(p => `${p.x} ${p.y}`).join(" ") + "\n";
+    }
+  });
+  const blob = new Blob([txt], { type: "text/plain" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name.split(".")[0] + ".txt";
+  a.click();
+}
+</script>
+</body>
+</html>
